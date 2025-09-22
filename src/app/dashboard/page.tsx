@@ -1,18 +1,17 @@
+import ProfileBlock from '@/components/ProfileBlock'
 import OrdersSlider from "@/components/Dashboard/OrdersSlider";
+import PaymentsBlock from '@/components/PaymentsBlock'
+import BroadcastBlock from '@/components/BroadcastBlock'
+import { Stack, Typography } from '@mui/material'
 
-export default function Page() {
+export default async function DashboardPage() {
     return (
-        <>
-            <h1 className="h1">Привет 👋</h1>
-            <section className="card"><h2 className="h2">Заказы</h2>
-                <OrdersSlider/>
-            </section>
-            <br/>
-            <section className="card"><h2 className="h2">Профиль</h2><p>Данные из БД</p></section>
-            <br/>
-            <section className="card"><h2 className="h2">Трансляция</h2><p>Только верстка</p></section>
-            <br/>
-            <section className="card"><h2 className="h2">Платежи</h2><p>Виджет фильтров</p></section>
-        </>
+        <Stack spacing={4} sx={{ p: 3 }}>
+            <Typography variant="h4">Дашборд</Typography>
+            <OrdersSlider />
+            <ProfileBlock />
+            <PaymentsBlock />
+            <BroadcastBlock />
+        </Stack>
     )
 }

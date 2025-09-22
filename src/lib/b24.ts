@@ -1,60 +1,54 @@
-const BASE = process.env.BITRIX_WEBHOOK_URL;
+const BASE = process.env.BITRIX_WEBHOOK_URL!;
 
-type ContactPayload = {
-    email: string;
-    name?: string;
-    phone?: string;
-};
+type B24Result<T> = { result: T; error?: string; error_description?: string };
 
-function build(method: string): string {
+function build(method: string) {
     return `${BASE}/${method}`;
 }
 
-async function call<T = any>(method: string, params: Record<string, any> = {}): Promise<T> {
+async function call<T = any>(method: string, params: Record<string, any> = {}) {
     const url = new URL(build(method));
-
     for (const [k, v] of Object.entries(params)) {
-        url.searchParams.append(k, typeof v === "string" ? v : JSON.stringify(v));
+        url.searchParams.append(k, typeof v === 'string' ? v : JSON.stringify(v));
     }
-
-    const res = await fetch(url.toString(), { cache: "no-store" });
-    const json = await res.json();
-
-    if (!res.ok || json.error) {
-        throw new Error(json.error_description || json.error || `Bitrix ${method} failed`);
+    const res = await fetch(url.toString(), { cache: 'no-store' });
+    const json = (await res.json()) as B24Result<T>;
+    if (!res.ok || (json as any).error) {
+        throw new Error(json.error_description || (json as any).error || `Bitrix ${method} failed`);
     }
-
-    return json.result as T;
+    return json.result;
 }
 
 export const B24 = {
-    async createContact({ email, name, phone }: ContactPayload) {
-        return call<number>("crm.contact.add.json", {
-            fields: {
-                NAME: name ?? email,
-                EMAIL: [{ VALUE: email, VALUE_TYPE: "WORK" }],
-                PHONE: phone ? [{ VALUE: phone, VALUE_TYPE: "WORK" }] : [],
-            },
-        });
+    createContact(fields: any) {
+        return call<number>('crm.contact.add.json', { fields });
     },
+    listDeals(params?: {
+        filter?: Record<string, string | number>;
+        select?: string[];
+        order?: Record<string, 'ASC' | 'DESC'>;
+    }) {
+        const payload: Record<string, string> = {};
 
-    async listDeals(params?: { filter?: any; select?: string[]; order?: any }) {
-        return call<any[]>("crm.deal.list.json", {
-            filter: params?.filter || {},
-            select:
-                params?.select || ["ID", "DATE_CREATE", "OPPORTUNITY", "STAGE_ID", "TITLE"],
-            order: params?.order || { DATE_CREATE: "DESC" },
+        const select = params?.select ?? ['ID', 'DATE_CREATE', 'OPPORTUNITY', 'STAGE_ID', 'TITLE'];
+        select.forEach((field, i) => {
+            payload[`select[${i}]`] = field;
         });
-    },
 
-    async setDealStage(id: string | number, stageId: string) {
-        return call<boolean>("crm.deal.update.json", {
-            id,
-            fields: { STAGE_ID: stageId },
+        const order = params?.order ?? { DATE_CREATE: 'DESC' };
+        Object.entries(order).forEach(([k, v]) => {
+            payload[`order[${k}]`] = v;
         });
-    },
 
-    async getProfile() {
-        return call<any>("profile.json");
+        if (params?.filter) {
+            Object.entries(params.filter).forEach(([k, v]) => {
+                payload[`filter[${k}]`] = String(v);
+            });
+        }
+
+        return call('crm.deal.list.json', payload);
+    },
+    setDealStage(id: string | number, stageId: string) {
+        return call<boolean>('crm.deal.update.json', { id, fields: { STAGE_ID: stageId } });
     },
 };
