@@ -1,0 +1,21 @@
+.swiper { padding-bottom: 18px; }
+
+.card { border-radius: 12px; }
+.content { display: grid; gap: 8px; }
+
+.id { font-weight: 600; }
+.title { font-weight: 600; line-height: 1.2; }
+.total { font-weight: 700; color: #1a6df3; }
+
+.footer {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+:global(.swiper-pagination-bullet) {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #c9d1e6; opacity: 1;
+}
+:global(.swiper-pagination-bullet-active) { background: #1a6df3; }

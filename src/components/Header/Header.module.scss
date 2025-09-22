@@ -1,0 +1,48 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: #fff;
+  border-bottom: 1px solid #eaecf0;
+}
+
+.wrap {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 10px 16px;
+}
+
+.logo {
+  font-weight: 700;
+}
+
+.nav {
+  display: flex;
+  gap: 10px;
+  overflow: auto;
+}
+
+.link {
+  padding: 10px 14px;
+  border: 1px solid #e7ebf0;
+  border-radius: 10px;
+  background: #f6f8fb;
+  color: #3b3f45;
+  white-space: nowrap;
+}
+
+.active {
+  background: #1a6df3;
+  color: #fff;
+  border-color: #1a6df3;
+}
+
+@media (max-width: 768px) {
+  .link {
+    padding: 8px 10px;
+  }
+}
