@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
     Table, TableHead, TableRow, TableCell, TableBody,
     Stack, TextField, Select, MenuItem, Button
@@ -23,93 +23,104 @@ export type DealView = {
 type SortKey = 'number' | 'dateISO' | 'amountNumber' | 'paid'
 type SortDir = 'asc' | 'desc'
 
-type InitialFilters = Partial<{
+export type Filters = {
     q: string
     status: 'all' | 'paid' | 'unpaid'
     dateFrom: string
     dateTo: string
-    amountMin: number
-    amountMax: number
+    amountMin: number | ''
+    amountMax: number | ''
     sortKey: SortKey
     sortDir: SortDir
-}>
-
-const IN_WORK_KEY = process.env.NEXT_PUBLIC_B24_STAGE_IN_WORK || 'EXECUTING'
-
-function withPipelinePrefix(currentStage: string, baseKey: string) {
-    const m = currentStage.match(/^(C\d+:)/)
-    const prefix = m ? m[1] : ''
-    return `${prefix}${baseKey}`
 }
 
-export default function PaymentsTable({
-                                          deals,
-                                          initialFilters
-                                      }: {
+const STORAGE_KEY = 'payments-filters'
+
+type PaymentsTableProps = {
     deals: DealView[]
-    initialFilters?: InitialFilters
-}) {
+    initialFilters?: Filters
+}
+
+export default function PaymentsTable({ deals, initialFilters }: PaymentsTableProps) {
     const [rows, setRows] = useState<DealView[]>(deals)
-
-    const [q, setQ] = useState(initialFilters?.q ?? '')
-    const [status, setStatus] = useState<'all'|'paid'|'unpaid'>(initialFilters?.status ?? 'all')
-    const [dateFrom, setDateFrom] = useState(initialFilters?.dateFrom ?? '')
-    const [dateTo, setDateTo] = useState(initialFilters?.dateTo ?? '')
-    const [amountMin, setAmountMin] = useState<number | ''>(initialFilters?.amountMin ?? '')
-    const [amountMax, setAmountMax] = useState<number | ''>(initialFilters?.amountMax ?? '')
-    const [sortKey, setSortKey] = useState<SortKey>(initialFilters?.sortKey ?? 'dateISO')
-    const [sortDir, setSortDir] = useState<SortDir>(initialFilters?.sortDir ?? 'desc')
-
     const [busyId, setBusyId] = useState<number | null>(null)
 
-    function toggleSort(key: SortKey) {
-        if (sortKey === key) {
-            setSortDir(sortDir === 'asc' ? 'desc' : 'asc')
-        } else {
-            setSortKey(key)
-            setSortDir('asc')
+    const [filters, setFilters] = useState<Filters>(() => {
+        if (initialFilters) {
+            return {
+                ...initialFilters,
+                amountMin: initialFilters.amountMin ?? '',
+                amountMax: initialFilters.amountMax ?? '',
+            }
         }
+        if (typeof window !== 'undefined') {
+            const raw = localStorage.getItem(STORAGE_KEY)
+            if (raw) return JSON.parse(raw) as Filters
+        }
+        return {
+            q: '',
+            status: 'all',
+            dateFrom: '',
+            dateTo: '',
+            amountMin: '',
+            amountMax: '',
+            sortKey: 'dateISO',
+            sortDir: 'desc',
+        }
+    })
+
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(filters))
+        }
+    }, [filters])
+
+    function toggleSort(key: SortKey) {
+        setFilters(prev => ({
+            ...prev,
+            sortKey: key,
+            sortDir: prev.sortKey === key && prev.sortDir === 'asc' ? 'desc' : 'asc'
+        }))
     }
 
     const filtered = useMemo(() => {
-        let list = rows
+        let data = rows
 
-        if (status !== 'all') {
-            list = list.filter(d => (status === 'paid' ? d.paid : !d.paid))
-        }
+        data = data.filter(d => {
+            if (filters.status === 'all') return true
+            return filters.status === 'paid' ? d.paid : !d.paid
+        })
 
-        const text = q.trim().toLowerCase()
+        const text = filters.q.trim().toLowerCase()
         if (text) {
-            list = list.filter(d =>
+            data = data.filter(d =>
                 d.number.includes(text) ||
                 (d.title?.toLowerCase().includes(text) ?? false)
             )
         }
 
-        if (dateFrom) {
-            const fromTs = new Date(dateFrom).getTime()
-            list = list.filter(d => new Date(d.dateISO).getTime() >= fromTs)
+        if (filters.dateFrom) {
+            data = data.filter(d => d.dateISO >= filters.dateFrom)
         }
-        if (dateTo) {
-            const toTs = new Date(dateTo + 'T23:59:59.999Z').getTime()
-            list = list.filter(d => new Date(d.dateISO).getTime() <= toTs)
+        if (filters.dateTo) {
+            data = data.filter(d => d.dateISO <= filters.dateTo)
         }
 
-        const min = typeof amountMin === 'number' ? amountMin : undefined
-        const max = typeof amountMax === 'number' ? amountMax : undefined
-        if (min !== undefined) list = list.filter(d => d.amountNumber >= min)
-        if (max !== undefined) list = list.filter(d => d.amountNumber <= max)
+        if (filters.amountMin !== '') {
+            data = data.filter(d => d.amountNumber >= Number(filters.amountMin))
+        }
+        if (filters.amountMax !== '') {
+            data = data.filter(d => d.amountNumber <= Number(filters.amountMax))
+        }
 
-        const sorted = [...list].sort((a, b) => {
-            const A = a[sortKey] as any
-            const B = b[sortKey] as any
-            if (A < B) return sortDir === 'asc' ? -1 : 1
-            if (A > B) return sortDir === 'asc' ? 1 : -1
+        return [...data].sort((a, b) => {
+            const A = a[filters.sortKey]
+            const B = b[filters.sortKey]
+            if (A < B) return filters.sortDir === 'asc' ? -1 : 1
+            if (A > B) return filters.sortDir === 'asc' ? 1 : -1
             return 0
         })
-
-        return sorted
-    }, [rows, q, status, dateFrom, dateTo, amountMin, amountMax, sortKey, sortDir])
+    }, [rows, filters])
 
     async function pay(id: number) {
         setBusyId(id)
@@ -119,53 +130,50 @@ export default function PaymentsTable({
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ id }),
             })
-            const data = await res.json().catch(() => ({}))
-            if (!res.ok || data?.ok !== true) {
-                throw new Error(data?.error || 'Оплата не прошла')
-            }
-
-            setRows(prev =>
-                prev.map(d =>
-                    d.id === id
-                        ? { ...d, paid: true, stage: withPipelinePrefix(d.stage || '', IN_WORK_KEY) }
-                        : d
+            if (res.ok) {
+                setRows(prev =>
+                    prev.map(d =>
+                        d.id === id ? { ...d, paid: true, stage: 'EXECUTING' } : d
+                    )
                 )
-            )
-        } catch (e: any) {
-            alert(e?.message || 'Ошибка при оплате')
+            }
         } finally {
             setBusyId(null)
         }
     }
 
-    const SortBtn = ({ k, children }:{ k: SortKey; children: React.ReactNode }) => (
+    const SortBtn = ({ k, children }: { k: SortKey; children: React.ReactNode }) => (
         <Stack
             direction="row"
             alignItems="center"
             spacing={0.5}
-            sx={{ cursor: 'pointer', userSelect: 'none' }}
+            sx={{ cursor: 'pointer' }}
             onClick={() => toggleSort(k)}
         >
             {children}
-            {sortKey === k ? (sortDir === 'asc' ? <ArrowDropUpIcon/> : <ArrowDropDownIcon/>) : null}
+            {filters.sortKey === k ? (filters.sortDir === 'asc' ? <ArrowDropUpIcon /> : <ArrowDropDownIcon />) : null}
         </Stack>
     )
 
-    function resetFilters() {
-        setQ('')
-        setStatus('all')
-        setDateFrom('')
-        setDateTo('')
-        setAmountMin('')
-        setAmountMax('')
-        setSortKey('dateISO')
-        setSortDir('desc')
-    }
-
     return (
         <Stack spacing={2}>
-            <Stack direction={{ xs: 'column', lg: 'row' }} spacing={2} useFlexGap flexWrap="wrap">
-                <Select size="small" value={status} onChange={e => setStatus(e.target.value as any)} sx={{ width: 180 }}>
+            {/* панель фильтров */}
+            <Stack
+                direction={{ xs: 'column', md: 'row' }}
+                spacing={2}
+                flexWrap="wrap"
+                alignItems="center"
+                sx={{
+                    '& .MuiFormControl-root': { minWidth: 160 },
+                    '& .MuiInputBase-root': { height: 40 },
+                }}
+            >
+                <Select
+                    size="small"
+                    value={filters.status}
+                    onChange={e => setFilters(prev => ({ ...prev, status: e.target.value as any }))}
+                    sx={{ width: 180 }}
+                >
                     <MenuItem value="all">Все</MenuItem>
                     <MenuItem value="paid">Оплачено</MenuItem>
                     <MenuItem value="unpaid">Не оплачено</MenuItem>
@@ -174,58 +182,82 @@ export default function PaymentsTable({
                 <TextField
                     size="small"
                     placeholder="Поиск: номер / название"
-                    value={q}
-                    onChange={e => setQ(e.target.value)}
-                    sx={{ maxWidth: 320 }}
+                    value={filters.q}
+                    onChange={e => setFilters(prev => ({ ...prev, q: e.target.value }))}
+                    sx={{ width: 220 }}
                 />
 
                 <TextField
-                    label="Дата с"
                     type="date"
                     size="small"
-                    value={dateFrom}
-                    onChange={e => setDateFrom(e.target.value)}
+                    label="Дата от"
                     InputLabelProps={{ shrink: true }}
-                />
-                <TextField
-                    label="Дата по"
-                    type="date"
-                    size="small"
-                    value={dateTo}
-                    onChange={e => setDateTo(e.target.value)}
-                    InputLabelProps={{ shrink: true }}
+                    value={filters.dateFrom}
+                    onChange={e => setFilters(prev => ({ ...prev, dateFrom: e.target.value }))}
+                    sx={{ width: 160 }}
                 />
 
                 <TextField
+                    type="date"
+                    size="small"
+                    label="Дата до"
+                    InputLabelProps={{ shrink: true }}
+                    value={filters.dateTo}
+                    onChange={e => setFilters(prev => ({ ...prev, dateTo: e.target.value }))}
+                    sx={{ width: 160 }}
+                />
+
+                <TextField
+                    type="number"
+                    size="small"
                     label="Сумма от"
-                    type="number"
-                    size="small"
-                    value={amountMin}
-                    onChange={e => setAmountMin(e.target.value === '' ? '' : Number(e.target.value))}
-                    sx={{ maxWidth: 140 }}
-                    inputProps={{ min: 0 }}
-                />
-                <TextField
-                    label="Сумма до"
-                    type="number"
-                    size="small"
-                    value={amountMax}
-                    onChange={e => setAmountMax(e.target.value === '' ? '' : Number(e.target.value))}
-                    sx={{ maxWidth: 140 }}
-                    inputProps={{ min: 0 }}
+                    InputLabelProps={{ shrink: true }}
+                    value={filters.amountMin}
+                    onChange={e => setFilters(prev => ({ ...prev, amountMin: e.target.value ? Number(e.target.value) : '' }))}
+                    sx={{ width: 160 }}
                 />
 
-                <Button size="small" variant="outlined" onClick={resetFilters}>
+                <TextField
+                    type="number"
+                    size="small"
+                    label="Сумма до"
+                    InputLabelProps={{ shrink: true }}
+                    value={filters.amountMax}
+                    onChange={e => setFilters(prev => ({ ...prev, amountMax: e.target.value ? Number(e.target.value) : '' }))}
+                    sx={{ width: 160 }}
+                />
+
+                <Button
+                    size="small"
+                    variant="outlined"
+                    onClick={() => setFilters({
+                        q: '',
+                        status: 'all',
+                        dateFrom: '',
+                        dateTo: '',
+                        amountMin: '',
+                        amountMax: '',
+                        sortKey: 'dateISO',
+                        sortDir: 'desc'
+                    })}
+                    sx={{ ml: { md: 'auto' } }}
+                >
                     Сбросить
                 </Button>
             </Stack>
 
+            {/* таблица */}
             <Table size="small">
                 <TableHead>
                     <TableRow>
                         <TableCell><SortBtn k="number">№ счёта</SortBtn></TableCell>
                         <TableCell><SortBtn k="dateISO">Дата</SortBtn></TableCell>
-                        <TableCell align="right"><SortBtn k="amountNumber">Сумма</SortBtn></TableCell>
+                        <TableCell
+                            align="right"
+                            sx={{ width: 180, pr: 3 }}
+                        >
+                            <SortBtn k="amountNumber">Сумма</SortBtn>
+                        </TableCell>
                         <TableCell><SortBtn k="paid">Статус</SortBtn></TableCell>
                         <TableCell align="right">Действие</TableCell>
                     </TableRow>
@@ -234,8 +266,13 @@ export default function PaymentsTable({
                     {filtered.map(d => (
                         <TableRow key={d.id} hover>
                             <TableCell>{d.number}</TableCell>
-                            <TableCell>{d.dateStr}</TableCell>
-                            <TableCell align="right">{d.amountStr}</TableCell>
+                            <TableCell>{new Date(d.dateISO).toLocaleDateString('ru-RU')}</TableCell>
+                            <TableCell
+                                align="right"
+                                sx={{ width: 180, pr: 3, whiteSpace: 'nowrap' }}
+                            >
+                                {d.amountStr}
+                            </TableCell>
                             <TableCell sx={{ color: d.paid ? 'primary.main' : 'text.secondary' }}>
                                 {d.paid ? 'Оплачено' : 'Не оплачено'} ({d.stage})
                             </TableCell>

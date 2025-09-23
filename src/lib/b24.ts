@@ -6,6 +6,8 @@ function build(method: string) {
     return `${BASE}/${method}`;
 }
 
+
+
 async function call<T = any>(method: string, params: Record<string, any> = {}) {
     const url = new URL(build(method));
     for (const [k, v] of Object.entries(params)) {
@@ -31,8 +33,13 @@ function toInWorkStage(currentStageId: string, baseKey: string) {
 
 
 export const B24 = {
-    createContact(fields: any) {
-        return call<number>('crm.contact.add.json', { fields });
+    createContact(fields: {
+        NAME?: string
+        LAST_NAME?: string
+        PHONE?: { VALUE: string; TYPE_ID?: string }[]
+        EMAIL?: { VALUE: string; TYPE_ID?: string }[]
+    }) {
+        return call<number>('crm.contact.add.json', { fields })
     },
     listDeals(params?: {
         filter?: Record<string, string | number>;
@@ -66,11 +73,13 @@ export const B24 = {
         return getDealRaw(id);
     },
 
+
     async setDealStageSmart(id: string | number, inWorkKey: string) {
         const deal = await getDealRaw(id);
         const currentStageId: string = deal?.STAGE_ID || '';
         const target = toInWorkStage(currentStageId, inWorkKey);
         return call<boolean>('crm.deal.update.json', { id, fields: { STAGE_ID: target } });
     },
+
 
 };

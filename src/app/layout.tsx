@@ -1,4 +1,4 @@
-import './globals.scss'                     // или .css, если не переименовывал
+import './globals.scss'
 import type { Metadata } from 'next'
 import Providers from './providers'
 

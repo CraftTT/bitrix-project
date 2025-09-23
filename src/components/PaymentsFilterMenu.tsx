@@ -25,9 +25,9 @@ export default function PaymentsFilterMenu() {
             { label: 'Все платежи', href: '/payments' },
             { label: 'Оплачено', href: '/payments?status=paid' },
             { label: 'Не оплачено', href: '/payments?status=unpaid' },
-            { label: 'За 7 дней', href: `/payments?dateFrom=${fmtDate(d7)}&dateTo=${fmtDate(now)}&sortKey=dateISO&sortDir=desc` },
-            { label: 'За 30 дней', href: `/payments?dateFrom=${fmtDate(d30)}&dateTo=${fmtDate(now)}&sortKey=dateISO&sortDir=desc` },
-            { label: 'Сумма > 100 000', href: `/payments?amountMin=100000&sortKey=amountNumber&sortDir=desc` },
+            { label: 'За 7 дней', href: `/payments?dateFrom=${fmtDate(d7)}&dateTo=${fmtDate(now)}` },
+            { label: 'За 30 дней', href: `/payments?dateFrom=${fmtDate(d30)}&dateTo=${fmtDate(now)}` },
+            { label: 'Сумма > 100 000', href: `/payments?amountMin=100000` },
         ]
     }, [])
 
@@ -38,11 +38,16 @@ export default function PaymentsFilterMenu() {
                 size="small"
                 startIcon={<FilterListIcon />}
                 onClick={(e) => setAnchorEl(e.currentTarget)}
+                sx={{ ml: 2 }}
             >
                 Фильтры
             </Button>
 
-            <Menu anchorEl={anchorEl} open={open} onClose={() => setAnchorEl(null)}>
+            <Menu
+                anchorEl={anchorEl}
+                open={open}
+                onClose={() => setAnchorEl(null)}
+            >
                 {presets.map(p => (
                     <MenuItem
                         key={p.label}

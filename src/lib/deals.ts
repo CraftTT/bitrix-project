@@ -24,7 +24,7 @@ const STAGES_ORDER = [
     'NEW',
     'PREPARATION',
     'PREPAYMENT_INVOICE',
-    'EXECUTING',       // "В работе"
+    'EXECUTING',
     'FINAL_INVOICE',
     'WON',
 ]

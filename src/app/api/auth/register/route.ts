@@ -11,11 +11,9 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: 'Email и пароль обязательны' }, { status: 400 })
         }
 
-        if (!validatePassword(password)) {
-            return NextResponse.json(
-                { error: 'Пароль ≥6 символов, минимум 1 заглавная и 1 цифра' },
-                { status: 400 }
-            )
+        const valid = validatePassword(password)
+        if (!valid.ok) {
+            return NextResponse.json({ error: valid.error }, { status: 400 })
         }
 
         const existing = db.prepare('SELECT * FROM users WHERE email = ?').get(email)
@@ -29,7 +27,11 @@ export async function POST(req: Request) {
             .prepare('INSERT INTO users (email, password_hash, name, phone) VALUES (?, ?, ?, ?)')
             .run(email, password_hash, name ?? null, phone ?? null)
 
-        await B24.createContact({ email, name, phone })
+        await B24.createContact({
+            NAME: name,
+            PHONE: phone ? [{ VALUE: phone, TYPE_ID: 'WORK' }] : undefined,
+            EMAIL: email ? [{ VALUE: email, TYPE_ID: 'WORK' }] : undefined,
+        })
 
         await setSession({ id: Number(result.lastInsertRowid), email })
 

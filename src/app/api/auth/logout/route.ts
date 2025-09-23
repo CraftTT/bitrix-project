@@ -1,12 +1,16 @@
 import { NextResponse } from 'next/server'
-import { clearSession } from '@/lib/auth'
+import { cookies } from 'next/headers'
 
 export async function POST() {
     try {
-        await clearSession()
+        const cookieStore = await cookies()
+        cookieStore.set('session', '', {
+            path: '/',
+            maxAge: 0,
+        })
+
         return NextResponse.json({ ok: true })
-    } catch (e) {
-        console.error(e)
-        return NextResponse.json({ error: 'Ошибка при логауте' }, { status: 500 })
+    } catch (err) {
+        return NextResponse.json({ error: 'Ошибка выхода' }, { status: 500 })
     }
 }

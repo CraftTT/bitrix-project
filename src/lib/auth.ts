@@ -4,44 +4,54 @@ import { cookies } from 'next/headers'
 
 const JWT_SECRET: string = process.env.JWT_SECRET || 'dev-secret'
 
-export const validatePassword = (p: string): boolean =>
-    /^(?=.*[A-Z])(?=.*\d).{6,}$/.test(p)
-
-export async function hashPassword(p: string): Promise<string> {
-    const salt = await bcrypt.genSalt(10)
-    return bcrypt.hash(p, salt)
+export function validatePassword(password: string): { ok: boolean; error?: string } {
+    if (password.length < 6) {
+        return { ok: false, error: 'Пароль должен быть не меньше 6 символов' }
+    }
+    if (!/[A-Z]/.test(password)) {
+        return { ok: false, error: 'Пароль должен содержать хотя бы одну заглавную букву' }
+    }
+    if (!/[0-9]/.test(password)) {
+        return { ok: false, error: 'Пароль должен содержать хотя бы одну цифру' }
+    }
+    return { ok: true }
 }
 
-export async function verifyPassword(p: string, hash: string): Promise<boolean> {
-    return bcrypt.compare(p, hash)
+export async function hashPassword(password: string): Promise<string> {
+    return bcrypt.hash(password, 10)
 }
 
-export type Session = { id: number; email: string }
+export async function verifyPassword(password: string, hash: string): Promise<boolean> {
+    return bcrypt.compare(password, hash)
+}
 
-export async function setSession(payload: Session): Promise<void> {
-    const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' })
-    const cookieStore = await cookies() // Next 15
+export function createToken(payload: object): string {
+    return jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' })
+}
+
+export function verifyToken(token: string): any {
+    try {
+        return jwt.verify(token, JWT_SECRET)
+    } catch {
+        return null
+    }
+}
+
+export async function setSession(payload: { id: number; email: string }) {
+    const token = createToken(payload)
+    const cookieStore = await cookies()
     cookieStore.set('session', token, {
         httpOnly: true,
         sameSite: 'lax',
         secure: process.env.NODE_ENV === 'production',
         path: '/',
-        maxAge: 60 * 60 * 24 * 7,
+        maxAge: 60 * 60 * 24 * 7
     })
 }
 
-export async function clearSession(): Promise<void> {
-    const cookieStore = await cookies()
-    cookieStore.set('session', '', { path: '/', maxAge: 0 })
-}
-
-export async function getSession(): Promise<Session | null> {
+export async function getSession() {
     const cookieStore = await cookies()
     const token = cookieStore.get('session')?.value
     if (!token) return null
-    try {
-        return jwt.verify(token, JWT_SECRET) as Session
-    } catch {
-        return null
-    }
+    return verifyToken(token)
 }

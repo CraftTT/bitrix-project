@@ -1,15 +1,19 @@
 .slider {
   position: relative;
+}
+
+:global(.swiper) {
   padding-bottom: 40px;
 }
 
 :global(.swiper-pagination) {
-  position: absolute !important;
   bottom: 8px !important;
-  left: 0;
-  right: 0;
+  top: auto !important;
+  position: absolute;
+  width: 100%;
   text-align: center;
 }
+
 
 :global(.swiper-pagination-bullet) {
   background: #bbb !important;
