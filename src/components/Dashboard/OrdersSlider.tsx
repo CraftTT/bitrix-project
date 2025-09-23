@@ -1,64 +1,57 @@
 'use client'
 
+import { Card, CardContent, Typography } from '@mui/material'
 import { Swiper, SwiperSlide } from 'swiper/react'
 import { Pagination } from 'swiper/modules'
 import 'swiper/css'
 import 'swiper/css/pagination'
-
-import Card from '@mui/material/Card'
-import CardContent from '@mui/material/CardContent'
-import Typography from '@mui/material/Typography'
-import Button from '@mui/material/Button'
-
 import s from './OrdersSlider.module.scss'
 
-type Item = { id: string; title: string; subtitle?: string; total: number }
+type Order = {
+    id: number
+    title: string
+    subtitle?: string
+}
 
-const mock: Item[] = Array.from({ length: 8 }).map((_, i) => ({
-    id: `ORD-${1000 + i}`,
-    title: i % 2 ? 'Чеки для физ. лиц' : 'Счета на оплату для юр. лиц',
-    subtitle: 'PDF • 2 страницы',
-    total: (i + 1) * 10_000,
+const MOCK: Order[] = Array.from({ length: 8 }).map((_, i) => ({
+    id: i + 1,
+    title: `Заказ #${i + 1}`,
+    subtitle: 'Описание заказа',
 }))
 
 export default function OrdersSlider() {
+    const items = MOCK
+
     return (
-        <Swiper
-            modules={[Pagination]}
-            pagination={{ clickable: true }}
-            spaceBetween={16}
-            slidesPerView={1.2}
-            breakpoints={{
-                768: { slidesPerView: 3 },
-                1200: { slidesPerView: 4 },
-            }}
-            className={s.swiper}
-        >
-            {mock.map((o) => (
-                <SwiperSlide key={o.id}>
-                    <Card className={s.card} elevation={0} variant="outlined">
-                        <CardContent className={s.content}>
-                            <Typography variant="subtitle2" color="primary" className={s.id}>
-                                {o.id}
-                            </Typography>
-                            <Typography variant="h6" className={s.title}>
-                                {o.title}
-                            </Typography>
-                            {o.subtitle && (
-                                <Typography variant="body2" color="text.secondary">
-                                    {o.subtitle}
+        <div className={s.slider}>
+            <Swiper
+                modules={[Pagination]}
+                pagination={{ clickable: true }}
+                spaceBetween={16}
+                slidesPerView={1.2}
+                breakpoints={{
+                    640: { slidesPerView: 2 },
+                    960: { slidesPerView: 3 },
+                    1280: { slidesPerView: 4 }
+                }}
+            >
+                {items.map((x) => (
+                    <SwiperSlide key={x.id}>
+                        <Card className={s.card} elevation={1}>
+                            <CardContent className={s.cardContent}>
+                                <Typography variant="subtitle1" fontWeight={600}>
+                                    {x.title}
                                 </Typography>
-                            )}
-                            <div className={s.footer}>
-                                <Typography className={s.total}>
-                                    {o.total.toLocaleString('ru-RU')} ₸
-                                </Typography>
-                                <Button size="small" variant="contained">Скачать</Button>
-                            </div>
-                        </CardContent>
-                    </Card>
-                </SwiperSlide>
-            ))}
-        </Swiper>
+                                {x.subtitle && (
+                                    <Typography variant="body2" color="text.secondary">
+                                        {x.subtitle}
+                                    </Typography>
+                                )}
+                            </CardContent>
+                        </Card>
+                    </SwiperSlide>
+                ))}
+            </Swiper>
+        </div>
     )
 }

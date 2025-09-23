@@ -19,6 +19,17 @@ async function call<T = any>(method: string, params: Record<string, any> = {}) {
     return json.result;
 }
 
+async function getDealRaw(id: string | number) {
+    return call<any>('crm.deal.get.json', { id });
+}
+
+function toInWorkStage(currentStageId: string, baseKey: string) {
+    const m = currentStageId.match(/^(C\d+:)/);
+    const prefix = m ? m[1] : '';
+    return `${prefix}${baseKey}`;
+}
+
+
 export const B24 = {
     createContact(fields: any) {
         return call<number>('crm.contact.add.json', { fields });
@@ -51,4 +62,15 @@ export const B24 = {
     setDealStage(id: string | number, stageId: string) {
         return call<boolean>('crm.deal.update.json', { id, fields: { STAGE_ID: stageId } });
     },
+    getDeal(id: string | number) {
+        return getDealRaw(id);
+    },
+
+    async setDealStageSmart(id: string | number, inWorkKey: string) {
+        const deal = await getDealRaw(id);
+        const currentStageId: string = deal?.STAGE_ID || '';
+        const target = toInWorkStage(currentStageId, inWorkKey);
+        return call<boolean>('crm.deal.update.json', { id, fields: { STAGE_ID: target } });
+    },
+
 };

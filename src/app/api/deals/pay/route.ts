@@ -12,10 +12,12 @@ export async function POST(req: Request) {
         const { id } = await req.json()
         if (!id) return NextResponse.json({ error: 'No id' }, { status: 400 })
 
-        await B24.setDealStage(id, STAGE_IN_PROGRESS)
+        const ok = await B24.setDealStageSmart(id, STAGE_IN_PROGRESS)
+        if (!ok) throw new Error('Bitrix update failed')
+
         return NextResponse.json({ ok: true })
-    } catch (e) {
+    } catch (e: any) {
         console.error(e)
-        return NextResponse.json({ error: 'Bitrix error' }, { status: 500 })
+        return NextResponse.json({ error: e?.message || 'Bitrix error' }, { status: 500 })
     }
 }

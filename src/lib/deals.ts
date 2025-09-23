@@ -34,13 +34,16 @@ export function normalizeStageId(stageId: string): string {
     return parts[parts.length - 1]
 }
 
-export function isPaidStage(stage: string): boolean {
-    const s = normalizeStageId(stage)
-    const a = STAGES_ORDER.indexOf(s)
-    const b = STAGES_ORDER.indexOf(STAGE_IN_WORK)
-    if (a === -1 || b === -1) return s === STAGE_IN_WORK || s === 'WON' || s === 'FINAL_INVOICE'
-    return a >= b
+const PAID_KEYS = (process.env.B24_PAID_STAGE_SUBSTR || 'EXECUTING,FINAL_INVOICE,WON')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+
+export function isPaidStage(stageId?: string): boolean {
+    if (!stageId) return false;
+    return PAID_KEYS.some(k => stageId.endsWith(k) || stageId.includes(`:${k}`));
 }
+
 
 export function mapDeal(d: DealRaw): DealView {
     const stage = normalizeStageId(d.STAGE_ID)
